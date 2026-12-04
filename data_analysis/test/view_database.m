@@ -91,8 +91,8 @@ f_half = f(half);
 amp = abs(spectrum(half)) / N;
 amp(2:end) = 2 * amp(2:end);
 in_band = f_half >= F_LOW & f_half <= F_HIGH;
-[~, k] = max(amp .* in_band);
-f_peak = f_half(k);
+[~, k_peak] = max(amp .* in_band);
+f_peak = f_half(k_peak);
 fprintf('Dominant pulse frequency %.2f Hz = %.1f bpm (resolution %.1f bpm)\n', ...
     f_peak, 60 * f_peak, 60 * fs / N);
 
@@ -192,36 +192,39 @@ xlabel('X (mm)')
 ylabel('Z (mm)')
 
 figure(5)
-sgtitle('Physiological sensor output')
-subplot(4,1,1)
+% tiledlayout keeps the legend in its own tile, so it doesn't shrink the
+% bottom plot, and lines up the y-labels
+tl = tiledlayout(4, 1, 'TileSpacing', 'compact');
+title(tl, 'Physiological sensor output')
+nexttile
 plot(time, eda_V,'k-')
 shade_screens(time, screen, screen_names, screen_colors)
 ylabel('EDA (V)')
 
-subplot(4,1,2)
+nexttile
 plot(t_u, pulse_clean,'k-')
 hold on
 plot(beat_times, pulse_clean(beats), 'rv', 'MarkerFaceColor', 'r')
 shade_screens(time, screen, screen_names, screen_colors)
 ylabel('Pulse (filtered)')
 
-subplot(4,1,3)
+nexttile
 plot(beat_times(2:end), heart_rate, 'k.-')
 shade_screens(time, screen, screen_names, screen_colors)
 ylabel('Heart Rate (bpm)')
 
-subplot(4,1,4)
+nexttile
 plot(time, temp_C,'k-')
 shade_screens(time, screen, screen_names, screen_colors)
 ylabel('Skin Temp (\circC)')
 xlabel('Time (sec)')
 
 legend_patches = gobjects(1, numel(screen_names));
-for k = 1:numel(screen_names)
-    legend_patches(k) = patch(NaN, NaN, screen_colors(k,:), 'EdgeColor', 'none');
+for i = 1:numel(screen_names)
+    legend_patches(i) = patch(NaN, NaN, screen_colors(i,:), 'EdgeColor', 'none');
 end
-legend(legend_patches, screen_names, 'Orientation', 'horizontal', ...
-    'Location', 'southoutside')
+lgd = legend(legend_patches, screen_names, 'Orientation', 'horizontal');
+lgd.Layout.Tile = 'south';
 
 % Pulse cleaning: raw vs. FFT-filtered, and the spectrum the filter used
 figure(6)
@@ -244,15 +247,15 @@ linkaxes([ax1 ax2], 'x')
 xlim(ax1, [time(1) time(end)])
 
 subplot(3,1,3)
-patch([F_LOW F_HIGH F_HIGH F_LOW], [0 0 1 1] * max(amp) * 1.1, ...
+patch([F_LOW F_HIGH F_HIGH F_LOW], [0 0 1 1] * max(amp) * 1.3, ...
     [0.75 0.95 0.75], 'EdgeColor', 'none', 'FaceAlpha', 0.6)
 hold on
 plot(f_half, amp, 'k-')
-plot(f_peak, amp(k), 'rv', 'MarkerFaceColor', 'r')
-text(f_peak, amp(k), sprintf('  %.2f Hz = %.0f bpm', f_peak, 60*f_peak), ...
+plot(f_peak, amp(k_peak), 'rv', 'MarkerFaceColor', 'r')
+text(f_peak, amp(k_peak), sprintf('  %.2f Hz = %.0f bpm', f_peak, 60*f_peak), ...
     'VerticalAlignment', 'bottom')
 xlim([0 fs/2])
-ylim([0 max(amp) * 1.1])
+ylim([0 max(amp) * 1.3])
 xlabel('Frequency (Hz)')
 ylabel('Amplitude (counts)')
 title('Frequency spectrum (green = kept band)')
