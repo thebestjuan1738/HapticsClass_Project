@@ -1,0 +1,173 @@
+Analysis methods and their sources
+==================================
+Code: analyze_session.m (all processing), lt_classify.m, analysis_config.m
+(all parameters). Sessions are listed in sessions.csv.
+
+
+PART 1. Pulse-interval artefact correction
+==========================================
+
+Method source
+-------------
+Lipponen, J. A., & Tarvainen, M. P. (2019). A robust algorithm for heart rate
+variability time series artefact correction using novel beat classification.
+Journal of Medical Engineering & Technology, 43(3), 173-181.
+doi:10.1080/03091902.2019.1640306
+
+Implemented in lt_classify.m (classification) and analyze_session.m
+(correction), from the full text (Section 2 and Figure 1).
+Note for a paper: the authors are founders of Kubios Ltd. (their disclosure).
+
+
+What is implemented, with the paper's equation numbers
+------------------------------------------------------
+- dRRs, Th1, dRR: Eq. 1-3. Th1 = 5.2 x quartile deviation of |dRRs| over
+  the 91 surrounding intervals (j-45 ... j+45).
+- mRRs, Th2, mRR: Eq. 4-7. medRR = 11-interval median (j-5 ... j+5);
+  negative mRRs doubled (Eq. 5); Th2 = 5.2 x quartile deviation of |mRRs|
+  over 91 intervals.
+- Constants: alpha = 5.2, c1 = 0.13, c2 = 0.17 (as published).
+- Ectopic beats: subspace S1, Eq. 8-10.
+- Long/short beats: subspace S2, Eq. 11-13, including the rule that interval
+  j+1 is also classified when |dRR(j+1)| < |dRR(j+2)|.
+- Missed and extra beats: Eq. 14-15.
+- Correction (Section 2.2): extra beat removed (RR(j) and RR(j+1) merged);
+  missed beat split into two equal halves; ectopic, long and short
+  intervals replaced by interpolation.
+
+
+Choices the paper leaves open (state these in a methods section)
+----------------------------------------------------------------
+1. Eq. 10 vs Figure 1: the sign of c2 differs between the text equation and
+   the flowchart. Eq. 10 (text) is used.
+2. Eq. 13 as printed repeats its first line ("S21>1 AND S22<-1" twice). The
+   second line is implemented as the mirror case, S21<-1 AND S22>1, which
+   matches Figure 1 (Eq. 3 and 5 there) and the method's symmetry.
+3. Long vs. short for Eq. 14-15: taken as RR(j) above / below medRR(j).
+4. Interpolation type is not specified: linear interpolation is used.
+5. Edges: the 91- and 11-interval windows are truncated at the start and
+   end of the recording.
+6. The method is applied once (single pass).
+
+
+Verification
+------------
+test_lt_classify.m plants one missed beat, one extra beat and two early
+(ectopic-type) beats in a synthetic 600-beat series and checks that each is
+found with the right type and that no normal beat is flagged. Result: PASS
+(December 2026).
+
+
+Limits to report
+----------------
+- The paper validated the method on ECG sampled at 500 Hz. Here the
+  intervals come from a fingertip pulse sensor (PPG), so they are pulse
+  intervals ("pulse rate"), and beat times are stored at 20 Hz (50 ms
+  resolution).
+- The thresholds adapt to each recording's own beat-to-beat variability,
+  which assumes most beats are clean. In demo_day_test2.db, 45% of
+  successive intervals differ by more than 20%; Th1 grew to ~0.6 s
+  (median interval 0.75 s) and only 2% of intervals were flagged. Pulse
+  data that noisy is outside what the method was validated for.
+
+
+PART 2. Skin temperature
+========================
+
+Method source
+-------------
+Vergara, R. C., Moenne-Loccoz, C., & Maldonado, P. E. (2017). Cold-blooded
+attention: Finger temperature predicts attentional performance. Frontiers in
+Human Neuroscience, 11, 454. doi:10.3389/fnhum.2017.00454
+
+What is taken from the paper
+----------------------------
+- Change within a period: mean of the last window minus mean of the first
+  window of the same period ("final" minus "initial" fingertip temperature,
+  their Delta FingerT). No baseline is subtracted, so the measure does not
+  depend on a resting reference.
+- Slope within a period: slope of a straight-line (least-squares) fit of
+  temperature against time.
+- Short periods: no slope where a period is too brief (they skipped the
+  baseline instructions for this reason).
+- Units: degrees C, not percent.
+
+Our adaptation (state in a methods section)
+-------------------------------------------
+1. Periods are screen visits (one continuous stretch on one screen), not
+   10-minute tasks.
+2. Window: 10 s at each end (theirs: last/first 72 samples, about 1 min,
+   of a ~10 min task). The change is computed only for visits of at least
+   20 s, so the two windows never overlap.
+3. Slopes are fitted for visits of at least 10 s, in degC/min.
+4. Sampling: 20 Hz (theirs ~1.2 Hz). Sensor: analog MCP9700-type sensor
+   (LilyPad), 10 mV/degC, read by a 14-bit ADC; theirs: DS18B20 probes on
+   the fingertip.
+5. Not adopted: their 10-min resting baseline and 15-20 min acclimation
+   (protocol), time normalization and centering (multi-participant steps;
+   add once there are several participants).
+
+Limit to report
+---------------
+Noise: in a 50 s design visit the sample-to-sample scatter around the
+trend is 0.13 degC (SD; ADC step 0.03 degC). Each 10 s window averages
+~200 samples, so if that scatter were independent from sample to sample
+the uncertainty of a within-visit change would be ~0.013 degC; it is
+likely somewhat larger because neighbouring samples are correlated.
+Coverage: in demo_day_test2.db only 3 of 13 visits (all design, 22-50 s)
+last 20 s or more; disp_eval, report and rest visits are all under 7 s,
+so no within-visit change exists for them.
+
+
+PART 3. EDA
+===========
+Percent change from the mean over the tutorial ("training") screen, plus
+per-visit mean and slope. No published method is cited for this yet; add a
+source before submission.
+
+
+PART 4. EDA at 1 Hz and per-participant z-scores (EDA only)
+============================================================
+
+Method source
+-------------
+Romine, W. L., Schroeder, N. L., Graft, J., Yang, F., Sadeghi, R.,
+Zabihimayvan, M., Kadariya, D., & Banerjee, T. (2020). Using machine
+learning to train a wearable device for measuring students' cognitive load
+during problem-solving activities based on electrodermal activity, body
+temperature, and heart rate: Development of a cognitive load tracker for
+both personal and classroom use. Sensors, 20(17), 4833.
+doi:10.3390/s20174833
+(They cite their reference [3] for the z-scoring; not yet checked.)
+
+What is taken from the paper
+----------------------------
+- All signals on a common 1 Hz grid (they downsampled 4 Hz EDA and
+  temperature to the E4's 1 Hz heart rate).
+- z-standardization per participant: (x - participant mean) / participant
+  SD, over all of that participant's data. No rest baseline.
+
+Our adaptation
+--------------
+1. Applied to EDA only. Heart rate stays in bpm (change from the tutorial
+   baseline) and skin temperature in degC (Part 2): both are physical
+   units that are comparable between people, while absolute skin
+   conductance levels differ widely between individuals and our EDA
+   output (V) has an arbitrary gain.
+2. 1 Hz EDA: mean of the 20 Hz samples in each whole second. Seconds with
+   fewer than 10 samples are dropped. Each second is assigned the
+   screen/visit covering most of it.
+3. z-scores pool all included sessions of a participant (analyze_all_
+   sessions.m), so they must be recomputed whenever sessions are added.
+4. Per-visit and per-screen means of EDA z are added to the visit and
+   screen tables, alongside the baseline-referenced percent change
+   (Part 3).
+5. Not adopted: their modelling (multilevel logistic regression and
+   classifiers on self-reported focus); needs more participants and an
+   outcome measure.
+
+Limit to report
+---------------
+The mean and SD include the whole session, including the tutorial. If EDA
+is still settling at the start (it rose 61%/min during the tutorial in
+demo_day_test2.db), that drift is part of the SD.

@@ -2,3 +2,9 @@
 /build/
 /install/
 /log/
+
+# Papers (copyrighted; keep local)
+data_analysis/**/*.pdf
+
+# Generated analysis output (rebuild with analyze_all_sessions.m)
+data_analysis/**/results/
